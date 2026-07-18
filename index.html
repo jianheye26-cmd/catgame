@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>いたずら猫の片付け大作戦！</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #f0f0f0;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            user-select: none;
+        }
+        #game-container {
+            width: 800px;
+            height: 600px;
+            background: #ffe4e1;
+            position: relative;
+            overflow: hidden;
+            border: 4px solid #333;
+            border-radius: 10px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            transition: background-color 0.5s;
+        }
+        .floor {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 150px;
+            background: #e0a96d;
+            border-top: 4px solid #8c6239;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 10;
+        }
+        .hud {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 16px;
+            border: 2px solid #333;
+        }
+        /* 🛠️ 「やめる」ボタンのスタイルを追加 */
+        .quit-btn {
+            background: #ff6b6b;
+            color: white;
+            border: 2px solid #333;
+            border-radius: 20px;
+            padding: 10px 20px;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        .quit-btn:hover { background: #fa5252; }
+        .target-slot {
+            position: absolute;
+            border: 2px dashed rgba(0, 0, 0, 0.25);
+            background: rgba(0, 0, 0, 0.05);
+            border-radius: 8px;
+            pointer-events: none;
+        }
+        .item {
+            position: absolute;
+            cursor: grab;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 14px;
+            color: white;
+            border-radius: 8px;
+            border: 3px solid #333;
+            box-shadow: 2px 4px 8px rgba(0,0,0,0.2);
+            transition: transform 0.1s, opacity 0.3s;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+        .item:active {
+            cursor: grabbing;
+            transform: scale(1.05);
+            z-index: 100;
+        }
+        .item.fixed {
+            cursor: default;
+            opacity: 0.85;
+            box-shadow: none;
+        }
+        #cat {
+            position: absolute;
+            width: 90px;
+            height: 90px;
+            background-image: url('cat.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            transition: all 0.4s ease;
+            pointer-events: none;
+            z-index: 5;
+        }
+        #warning-flash {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 0, 0, 0.2);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 150;
+        }
+        .flash-active {
+            animation: flash-anim 0.5s ease 2;
+        }
+        @keyframes flash-anim {
+            0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 0; }
+        }
+        #message {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255,255,255,0.95);
+            border: 4px solid #333;
+            padding: 30px 50px;
+            border-radius: 20px;
+            text-align: center;
+            display: none;
+            z-index: 200;
+            width: 400px;
+        }
+        #message h1 { margin-top: 0; color: #ff6b6b; font-size: 32px; }
+        .stars { font-size: 36px; color: #ffd700; margin: 10px 0; }
+        #message button {
+            background: #4caf50;
+            color: white;
+            border: 2px solid #333;
+            padding: 10px 25px;
+            font-size: 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+        #message button:hover { background: #45a049; }
+        
+        /* 🛠️ スタート画面用のスタイルを追加 */
+        #start-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #ffe4e1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 300;
+        }
+        #start-screen h1 {
+            font-size: 42px;
+            color: #ff6b6b;
+            margin-bottom: 5px;
+            text-shadow: 2px 2px 0px #fff;
+        }
+        #start-screen p {
+            font-size: 18px;
+            color: #555;
+            margin-bottom: 30px;
+        }
+        .start-cat {
+            width: 120px;
+            height: 120px;
+            background-image: url('cat.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            margin-bottom: 20px;
+        }
+        #start-btn {
+            background: #4caf50;
+            color: white;
+            border: 3px solid #333;
+            padding: 15px 40px;
+            font-size: 24px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 5px 0px #2e7d32;
+        }
+        #start-btn:hover { background: #45a049; }
+        #start-btn:active { transform: translateY(5px); box-shadow: none; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- 🛠️ 新しく追加したスタート画面 -->
+    <div id="start-screen">
+        <h1>いたずら猫の片付け大作戦！</h1>
+        <div class="start-cat"></div>
+        <p>猫が散らかした家具を元の位置（点線）に戻そう！</p>
+        <button id="start-btn">ゲームスタート</button>
+    </div>
+
+    <div class="floor"></div>
+    <div id="warning-flash"></div>
+    
+    <div id="ui-layer">
+        <div class="hud" id="stage-display">ステージ: 1/3</div>
+        <div class="hud">残り時間: <span id="timer">30</span>秒</div>
+        <div class="hud">かたづけ: <span id="score">0</span></div>
+        <!-- 🛠️ プレイ中にいつでもタイトルに戻れるボタンを追加 -->
+        <button class="quit-btn" id="quit-btn">やめる</button>
+    </div>
+
+    <div id="cat"></div>
+
+    <div id="message">
+        <h1 id="msg-title">クリア！</h1>
+        <div class="stars" id="msg-stars">⭐⭐⭐</div>
+        <p id="msg-text">部屋がきれいになりました！</p>
+        <button id="next-btn">次のステージへ</button>
+    </div>
+</div>
+<script>
+    const container = document.getElementById('game-container');
+    const cat = document.getElementById('cat');
+    const timerEl = document.getElementById('timer');
+    const scoreEl = document.getElementById('score');
+    const messageEl = document.getElementById('message');
+    const nextBtn = document.getElementById('next-btn');
+    const stageDisplay = document.getElementById('stage-display');
+    const warningFlash = document.getElementById('warning-flash');
+    
+    // UI要素の取得
+    const startScreen = document.getElementById('start-screen');
+    const startBtn = document.getElementById('start-btn');
+    const quitBtn = document.getElementById('quit-btn');
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let bgmNode = null;
+
+    // 🔊 効果音を鳴らすシステム
+    function playSound(type) {
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === 'grab') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(300, now);
+            osc.frequency.exponentialRampToValueAtTime(600, now + 0.08);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
+            osc.start(now); osc.stop(now + 0.08);
+        } 
+        else if (type === 'fix') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(523.25, now);
+            osc.frequency.setValueAtTime(783.99, now + 0.08);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+            osc.start(now); osc.stop(now + 0.25);
+        } 
+        else if (type === 'mischief') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(200, now);
+            osc.frequency.linearRampToValueAtTime(100, now + 0.3);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+            osc.start(now); osc.stop(now + 0.3);
+        } 
+        else if (type === 'win') {
+            const notes = [523.25, 659.25, 783.99, 1046.50];
+            notes.forEach((freq, i) => {
+                const o = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                o.type = 'sine';
+                o.frequency.setValueAtTime(freq, now + i * 0.08);
+                g.gain.setValueAtTime(0.15, now + i * 0.08);
+                g.gain.linearRampToValueAtTime(0.01, now + i * 0.08 + 0.2);
+                o.connect(g); g.connect(audioCtx.destination);
+                o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.2);
+            });
+        }
+        else if (type === 'gameover') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(293.66, now);
+            osc.frequency.linearRampToValueAtTime(196.00, now + 0.5);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.5);
+            osc.start(now); osc.stop(now + 0.5);
+        }
+    }
+
+    // 🎵 BGMをループ自動演奏するシステム
+    function startBGM() {
+        if (bgmNode) return;
+        bgmNode = audioCtx.createGain();
+        const melody = [261.63, 293.66, 329.63, 349.23, 392.00, 349.23, 329.63, 293.66];
+        let timeOffset = audioCtx.currentTime + 0.1;
+        
+        function scheduleNextNotes() {
+            if (!gameActive || startScreen.style.display !== 'none') return;
+            const now = audioCtx.currentTime;
+            while (timeOffset < now + 2) {
+                const noteIndex = Math.floor(timeOffset * 2) % melody.length;
+                const freq = melody[noteIndex];
+                const o = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                o.type = 'triangle';
+                o.frequency.setValueAtTime(freq, timeOffset);
+                g.gain.setValueAtTime(0.03, timeOffset);
+                g.gain.linearRampToValueAtTime(0.001, timeOffset + 0.4);
+                o.connect(g); g.connect(audioCtx.destination);
+                o.start(timeOffset); o.stop(timeOffset + 0.4);
+                timeOffset += 0.5;
+            }
+            setTimeout(scheduleNextNotes, 1000);
+        }
+        scheduleNextNotes();
+    }
+
+    // ステージごとのデータ定義
+    const stages = [
+        {
+            name: "ステージ1：子供部屋",
+            bgColor: "#ffe4e1",
+            time: 35,
+            mischiefInterval: 12,
+            items: [
+                { id: 'book', name: '絵本', w: 50, h: 70, targetX: 200, targetY: 250, color: '#4fc3f7' },
+                { id: 'cushion', name: 'クッション', w: 80, h: 40, targetX: 500, targetY: 420, color: '#ff8a80' },
+                { id: 'toy', name: 'おもちゃ箱', w: 80, h: 80, targetX: 650, targetY: 380, color: '#ffd54f' }
+            ]
+        },
+        {
+            name: "ステージ2：リビング",
+            bgColor: "#e3f2fd",
+            time: 30,
+            mischiefInterval: 8,
+            items: [
+                { id: 'clock', name: '置き時計', w: 60, h: 60, targetX: 370, targetY: 100, color: '#aed581' },
+                { id: 'plant', name: '観葉植物', w: 70, h: 100, targetX: 650, targetY: 360, color: '#81c784' },
+                { id: 'cup', name: 'マグカップ', w: 40, h: 40, targetX: 300, targetY: 410, color: '#ba68c8' },
+                { id: 'remote', name: 'リモコン', w: 30, h: 70, targetX: 480, targetY: 420, color: '#90a4ae' }
+            ]
+        },
+        {
+            name: "ステージ3：魔王猫の書斎",
+            bgColor: "#ede7f6",
+            time: 25,
+            mischiefInterval: 5,
+            items: [
+                { id: 'lamp', name: 'デスクライト', w: 60, h: 90, targetX: 150, targetY: 220, color: '#fff176' },
+                { id: 'laptop', name: 'パソコン', w: 90, h: 50, targetX: 380, targetY: 260, color: '#e0e0e0' },
+                { id: 'glasses', name: 'メガネ', w: 50, h: 25, targetX: 500, targetY: 285, color: '#ffb74d' },
+                { id: 'papers', name: '大事な書類', w: 70, h: 50, targetX: 620, targetY: 430, color: '#eeeeee' },
+                { id: 'catfood', name: '猫缶', w: 45, h: 35, targetX: 250, targetY: 440, color: '#ff8a65' }
+            ]
+        }
+    ];
+
+    let currentStageIndex = 0;
+    let gameActive = false;
+    let timeLeft = 30;
+    let score = 0;
+    let timerInterval;
+    function moveCat(targetX = null, targetY = null) {
+        if (!gameActive) return;
+        const currentX = parseFloat(cat.style.left) || 0;
+        const nextX = targetX !== null ? targetX : Math.random() * 700;
+        const nextY = targetY !== null ? targetY : Math.random() * 450;
+        if (nextX > currentX) {
+            cat.style.transform = 'scaleX(-1)';
+        } else {
+            cat.style.transform = 'scaleX(1)';
+        }
+        cat.style.left = nextX + 'px';
+        cat.style.top = nextY + 'px';
+    }
+
+    function catMischief() {
+        const fixedItems = document.querySelectorAll('.item.fixed');
+        if (fixedItems.length === 0 || !gameActive) return;
+
+        warningFlash.classList.add('flash-active');
+        setTimeout(() => warningFlash.classList.remove('flash-active'), 1000);
+
+        const targetElement = fixedItems[Math.floor(Math.random() * fixedItems.length)];
+        const stageData = stages[currentStageIndex];
+        const data = stageData.items.find(i => i.id === targetElement.id);
+
+        const itemX = parseFloat(targetElement.style.left);
+        const itemY = parseFloat(targetElement.style.top);
+        moveCat(itemX, itemY);
+
+        setTimeout(() => {
+            if (!gameActive) return;
+            playSound('mischief');
+            targetElement.classList.remove('fixed');
+            targetElement.style.cursor = 'grab';
+            targetElement.style.opacity = '1';
+            targetElement.style.boxShadow = '2px 4px 8px rgba(0,0,0,0.2)';
+
+            const scatterX = Math.random() * (700 - data.w) + 50;
+            const scatterY = Math.random() * (200 - data.h) + 350;
+            targetElement.style.left = scatterX + 'px';
+            targetElement.style.top = scatterY + 'px';
+
+            score--;
+            scoreEl.textContent = score + ' / ' + stageData.items.length;
+            moveCat();
+        }, 600);
+    }
+
+    function endGame(isWin) {
+        gameActive = false;
+        clearInterval(timerInterval);
+        bgmNode = null;
+        
+        const titleEl = document.getElementById('msg-title');
+        const textEl = document.getElementById('msg-text');
+        const starsEl = document.getElementById('msg-stars');
+        const stageData = stages[currentStageIndex];
+        
+        if (isWin) {
+            playSound('win');
+            let starCount = '⭐';
+            if (timeLeft > stageData.time * 0.5) starCount = '⭐⭐⭐';
+            else if (timeLeft > stageData.time * 0.2) starCount = '⭐⭐';
+            
+            starsEl.textContent = starCount;
+            starsEl.style.display = 'block';
+
+            if (currentStageIndex < stages.length - 1) {
+                titleEl.textContent = 'ステージクリア！';
+                textEl.textContent = `猫の妨害を潜り抜けた！（残り時間: ${timeLeft}秒）`;
+                nextBtn.textContent = '次のステージへ';
+            } else {
+                titleEl.textContent = '全ステージ制覇！';
+                textEl.textContent = '素晴らしい！すべての部屋を猫の魔の手から守り抜きました！';
+                nextBtn.textContent = 'タイトルへ戻る';
+            }
+        } else {
+            playSound('gameover');
+            titleEl.textContent = 'ゲームオーバー';
+            starsEl.style.display = 'none';
+            textEl.textContent = '猫のいたずらでお部屋がめちゃくちゃです…';
+            nextBtn.textContent = 'このステージをやり直す';
+        }
+        messageEl.style.display = 'block';
+    }
+
+    function updateTimer() {
+        if (!gameActive) return;
+        timeLeft--;
+        timerEl.textContent = timeLeft;
+
+        const stageData = stages[currentStageIndex];
+
+        if (timeLeft % 4 === 0) {
+            moveCat();
+        }
+
+        if ((stageData.time - timeLeft) % stageData.mischiefInterval === 0 && timeLeft > 0) {
+            catMischief();
+        }
+
+        if (timeLeft <= 0) {
+            endGame(false);
+        }
+    }
+
+    function setupDragging(item, data) {
+        let isDragging = false;
+        let offsetX, offsetY;
+
+        item.addEventListener('mousedown', (e) => {
+            if (!gameActive || item.classList.contains('fixed')) return;
+            isDragging = true;
+            offsetX = e.clientX - item.getBoundingClientRect().left;
+            offsetY = e.clientY - item.getBoundingClientRect().top;
+            
+            playSound('grab');
+            startBGM();
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const containerRect = container.getBoundingClientRect();
+            let x = e.clientX - containerRect.left - offsetX;
+            let y = e.clientY - containerRect.top - offsetY;
+
+            x = Math.max(0, Math.min(x, 800 - data.w));
+            y = Math.max(0, Math.min(y, 600 - data.h));
+
+            item.style.left = x + 'px';
+            item.style.top = y + 'px';
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (!isDragging) return;
+            isDragging = false;
+
+            const currentX = parseFloat(item.style.left);
+            const currentY = parseFloat(item.style.top);
+            const distance = Math.sqrt(Math.pow(currentX - data.targetX, 2) + Math.pow(currentY - data.targetY, 2));
+
+            if (distance < 30) {
+                item.style.left = data.targetX + 'px';
+                item.style.top = data.targetY + 'px';
+                if (!item.classList.contains('fixed')) {
+                    item.classList.add('fixed');
+                    playSound('fix');
+                    
+                    score++;
+                    const stageData = stages[currentStageIndex];
+                    scoreEl.textContent = score + ' / ' + stageData.items.length;
+                    
+                    moveCat();
+
+                    if (score === stageData.items.length) {
+                        endGame(true);
+                    }
+                }
+            }
+        });
+    }
+
+    function initGame() {
+        document.querySelectorAll('.item, .target-slot').forEach(el => el.remove());
+        
+        const stageData = stages[currentStageIndex];
+        container.style.backgroundColor = stageData.bgColor;
+        stageDisplay.textContent = stageData.name;
+        
+        score = 0;
+        timeLeft = stageData.time;
+        gameActive = true;
+        scoreEl.textContent = '0 / ' + stageData.items.length;
+        timerEl.textContent = timeLeft;
+        messageEl.style.display = 'none';
+
+        stageData.items.forEach(data => {
+            const slot = document.createElement('div');
+            slot.className = 'target-slot';
+            slot.style.width = data.w + 'px';
+            slot.style.height = data.h + 'px';
+            slot.style.left = data.targetX + 'px';
+            slot.style.top = data.targetY + 'px';
+            container.appendChild(slot);
+
+            const item = document.createElement('div');
+            item.className = 'item';
+            item.id = data.id;
+            item.textContent = data.name;
+            item.style.width = data.w + 'px';
+            item.style.height = data.h + 'px';
+            item.style.backgroundColor = data.color;
+            
+            let scatterX, scatterY;
+            do {
+                scatterX = Math.random() * (700 - data.w) + 50;
+                scatterY = Math.random() * (200 - data.h) + 350;
+            } while (Math.abs(scatterX - data.targetX) < 120 && Math.abs(scatterY - data.targetY) < 120);
+
+            item.style.left = scatterX + 'px';
+            item.style.top = scatterY + 'px';
+
+            setupDragging(item, data);
+            container.appendChild(item);
+        });
+
+        moveCat();
+
+        clearInterval(timerInterval);
+        timerInterval = setInterval(updateTimer, 1000);
+        
+        if (audioCtx.state === 'running' && bgmNode === null) {
+            startBGM();
+        }
+    }
+
+    function showTitle() {
+        gameActive = false;
+        clearInterval(timerInterval);
+        bgmNode = null;
+        document.querySelectorAll('.item, .target-slot').forEach(el => el.remove());
+        messageEl.style.display = 'none';
+        startScreen.style.display = 'flex';
+    }
+
+    startBtn.addEventListener('click', () => {
+        startScreen.style.display = 'none';
+        currentStageIndex = 0;
+        initGame();
+    });
+
+    quitBtn.addEventListener('click', showTitle);
+
+    nextBtn.addEventListener('click', () => {
+        const titleText = document.getElementById('msg-title').textContent;
+        if (titleText === 'ステージクリア！') {
+            currentStageIndex++;
+            initGame();
+        } else if (titleText === '全ステージ制覇！') {
+            showTitle();
+        } else {
+            initGame();
+        }
+    });
+
+    startScreen.style.display = 'flex';
+</script>
+</body>
+</html>
